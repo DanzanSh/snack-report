@@ -186,3 +186,26 @@ def test_rebuild_takes_cash_and_noncash_from_payments(folder):
     assert (cash["C17"].value, cash["C18"].value) == (1500, 2500.5)
     # наличные на начало следующего дня — с учётом новой суммы
     assert get_cash_sheet(openpyxl.load_workbook(p2))["C5"].value == c5_2 + 500
+
+
+def test_manual_edit_reaches_next_days_without_new_export(folder):
+    folder, put = folder
+    put("d1.xls", D1, {"Вода 0.5": 3})
+    put("d2.xls", D2, {"Вода 0.5": 1})
+    put("d3.xls", D3, {})
+    assert run(["--console", "--out", str(folder)]) == 0
+    p1, p2, p3 = (report_path(folder, d) for d in (D1, D2, D3))
+
+    # первый отчёт сделан из шаблона: ОстУтро и наличные вписали руками уже потом
+    wb, ws, row = _open(p1)
+    ws.cell(row[WATER], MORNING).value = 50
+    get_cash_sheet(wb)["C5"].value = 10000
+    wb.save(p1)
+
+    # новых выгрузок нет — цепочка всё равно пересчитывается
+    assert run(["--console", "--out", str(folder)]) == 0
+    _, ws, row = _open(p2)
+    assert ws.cell(row[WATER], MORNING).value == 47
+    _, ws, row = _open(p3)
+    assert ws.cell(row[WATER], MORNING).value == 46
+    assert get_cash_sheet(openpyxl.load_workbook(p2))["C5"].value == 10000 - 1000

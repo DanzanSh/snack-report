@@ -223,15 +223,14 @@ def _rebuild(job: Job, s: dict, folder: Path, existing: Path) -> BuildResult:
 LOCKED = "закройте файл в Excel и запустите программу снова"
 
 
-def _chain(s: dict, folder: Path, start: dt.date) -> tuple[list[str], list[str]]:
-    """Обновляет ОстУтро и остаток наличных в отчётах после даты `start`, по цепочке.
-    Возвращает (строки для окна, проблемы)."""
+def _chain(s: dict, folder: Path) -> tuple[list[str], list[str]]:
+    """Обновляет ОстУтро и остаток наличных во всех отчётах по цепочке: каждый — из предыдущего по дате.
+    Запускается при каждом запуске, поэтому правки вручную в прошлых отчётах доходят до следующих дней.
+    Файл сохраняется, только если в нём что-то поменялось. Возвращает (строки для окна, проблемы)."""
     reports = find_reports(folder)
     dates = sorted(reports)
     lines: list[str] = []
     for prev_d, d in zip(dates, dates[1:]):
-        if d <= start:
-            continue
         try:
             changed = refresh_opening(reports[d], reports[prev_d], s["section_rows"], s["staff_rows"])
         except PermissionError:
@@ -366,11 +365,11 @@ def _run_folder(s: dict, folder: Path, ui: Ui) -> int:
         warn |= bool(res.added) or bool(res.unsplit) or bool(res.negative and not res.from_template)
 
     done = [d for d in jobs if d not in failed]
-    if done:  # отчёты за более поздние даты берут остатки на утро из обновлённых
-        chain, chain_problems = _chain(s, folder, min(done))
-        lines += _bullets("Обновлены остатки на утро:", chain)
-        problems += chain_problems
-        warn |= bool(chain_problems)
+    # каждый раз: отчёты берут остатки на утро из предыдущих, в том числе поправленных вручную
+    chain, chain_problems = _chain(s, folder)
+    lines += _bullets("Обновлены остатки на утро:", chain)
+    problems += chain_problems
+    warn |= bool(chain_problems)
 
     # отчёт по выгрузке есть — переносим её в архив месяца, в корне остаются только необработанные
     for job in [*(jobs[d] for d in done), *older]:
@@ -403,7 +402,7 @@ def _run_single(args, s: dict, folder: Path, ui: Ui) -> int:
         ui.error(f"Отчёт за {job.ucs.date:%d.%m.%Y} не сохранён: {LOCKED}.")
         return 3
     text = "Готово:\n" + "\n".join(_describe(res, job.ucs_path.name))
-    chain, chain_problems = _chain(s, folder, job.ucs.date)
+    chain, chain_problems = _chain(s, folder)
     if chain:
         text += "\n\nОбновлены остатки на утро:\n" + "\n".join(f"  • {x}" for x in chain)
     if chain_problems:
