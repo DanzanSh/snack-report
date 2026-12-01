@@ -68,14 +68,28 @@ In `--console` mode the program only mentions old files and never deletes them.
 
 ## Monthly report
 
-On every launch the program also updates `Месяц_ММ.ГГГГ.xlsx` in each month's folder. It is built from that month's daily reports, so it includes Приход, Долг and Списание entered by hand:
+On every launch the program also updates `Месяц_ММ.ГГГГ.xlsx` in each month's folder. It is built from that month's daily reports, so it includes everything entered by hand. The workbook has two sheets.
+
+The first sheet, «Месячный кассовый отчет», holds the month's totals from the daily «Ежедневный кассовый отчет» sheets:
+
+| | |
+|---|---|
+| Общая сумма расходов | all expenses (C7–C14, «Дорожные» included) |
+| Наличные | sum of C17 |
+| Безнал | sum of C18 |
+| Общая выручка | Наличные + Безнал |
+
+An empty «Наличные» or «Безнал» (or an old daily report without a cash sheet) counts as 0, and the program lists those days
+under «Касса не заполнена, посчитано как 0». A formula typed into a cell (e.g. `=500+300`) is taken from the value Excel saved with the file.
+
+The second sheet covers snacks and drinks:
 
 | Товар | ОстНачало | Приход | Продано | Долг | Списание | ОстКонец |
 |---|---|---|---|---|---|---|
 
 - ОстНачало: ОстУтро of the month's first daily report. ОстКонец: ОстВечер of its last.
 - Приход, Продано, Долг, Списание: totals for the month. An ИТОГО row sits at the bottom.
-- A monthly report is rebuilt when any daily report of that month is newer than it,
+- A monthly report is rebuilt when any daily report of that month is newer than it (or when it has no cash sheet yet),
   e.g. after you entered Приход and saved the daily file.
 - Days without a report (weekends, holidays) are not an error and are not flagged. The next day's ОстУтро is taken from the latest earlier report.
 

@@ -7,7 +7,7 @@ import openpyxl
 import pytest
 
 import snack_report.main as main_mod
-from snack_report.cash_report import get_snack_sheet
+from snack_report.cash_report import get_cash_sheet, get_snack_sheet
 from snack_report.layout import report_path, monthly_path
 from snack_report.main import run
 
@@ -43,7 +43,7 @@ def _add(folder, *names):
 
 
 def _month(path):
-    ws = get_snack_sheet(openpyxl.load_workbook(path))
+    ws = openpyxl.load_workbook(path).worksheets[1]  # первый лист — месячный кассовый отчёт
     hdr = next(r for r in range(1, 10) if ws.cell(r, 1).value == "Товар")
     rows = {ws.cell(r, 1).value: [ws.cell(r, c).value for c in range(2, 8)] for r in range(hdr + 1, ws.max_row + 1)}
     return ws, rows
@@ -105,3 +105,63 @@ def test_monthly_rebuilt_only_when_daily_changes(folder):
     assert run(["--console", "--out", str(folder)]) == 0
     _, rows = _month(month)
     assert rows["Вода 0,5"] == [0, 24, 6, 1, 2, 19]  # 29.10 ушёл в -3, 30.10 начался с 0; Долг не вычитается
+
+
+def _set_cash(path, expenses=(), cash=None, noncash=None):
+    """Кассовый лист дневного отчёта: прочие расходы (C8…), «Наличные» (C17), «Безнал» (C18)."""
+    wb = openpyxl.load_workbook(path)
+    ws = get_cash_sheet(wb)
+    for r, v in enumerate(expenses, start=8):
+        ws.cell(r, 3).value = v
+    ws["C17"].value, ws["C18"].value = cash, noncash
+    wb.save(path)
+
+
+def _cash_month(path):
+    wb = openpyxl.load_workbook(path)
+    assert wb.sheetnames[0] == "Месячный кассовый отчет"
+    ws = wb.worksheets[0]
+    return {ws.cell(r, 1).value: ws.cell(r, 2).value for r in range(4, 8)}
+
+
+def test_monthly_cash_totals(folder, capsys):
+    _add(folder, "a.xls", "b.xls", "c.xls")
+    assert run(["--console", "--out", str(folder)]) == 0
+    d1, d2 = report_path(folder, dt.date(2026, 10, 29)), report_path(folder, dt.date(2026, 10, 30))
+    _set_cash(d1, expenses=[500, "=200+300"], cash=12000, noncash=8000)   # + «Дорожные» 1000
+    _set_cash(d2, cash=9000, noncash=None)                                # безнал не заполнен
+    month = monthly_path(folder, 2026, 10)
+    t = month.stat().st_mtime + 5
+    os.utime(d1, (t, t))
+    os.utime(d2, (t, t))
+    capsys.readouterr()
+
+    assert run(["--console", "--out", str(folder)]) == 0
+    assert _cash_month(month) == {
+        # 1000 + 500 + (формула без значения от Excel — 0) + 1000
+        "Общая сумма расходов": 2500,
+        "Наличные": 21000,
+        "Безнал": 8000,
+        "Общая выручка": 29000,
+    }
+    out = capsys.readouterr().out
+    assert "Касса не заполнена, посчитано как 0" in out
+    assert "30.10.2026: пусто «Безнал»" in out
+    assert "29.10.2026" not in out.split("Касса не заполнена")[1]
+
+    # ноябрь собран отдельно, и его отчёт — свой
+    assert _cash_month(monthly_path(folder, 2026, 11))["Общая сумма расходов"] == 1000
+
+
+def test_old_monthly_without_cash_sheet_is_rebuilt(folder):
+    _add(folder, "a.xls")
+    assert run(["--console", "--out", str(folder)]) == 0
+    month = monthly_path(folder, 2026, 10)
+    wb = openpyxl.load_workbook(month)  # как месячный отчёт прежней версии: только снеки
+    del wb["Месячный кассовый отчет"]
+    wb.save(month)
+    t = month.stat().st_mtime + 5
+    os.utime(month, (t, t))  # новее дневных отчётов
+
+    assert run(["--console", "--out", str(folder)]) == 0
+    assert "Наличные" in _cash_month(month)

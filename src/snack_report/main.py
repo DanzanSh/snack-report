@@ -162,6 +162,10 @@ def _monthly(s: dict, folder: Path) -> list[str]:
     for m in results:
         log.info("Месячный отчёт %s: дней %d", m.output.name, m.days)
         lines.append(f"{m.output.name}: дневных отчётов {m.days}")
+        if m.cash_problems:
+            log.warning("Месячный отчёт %s, касса посчитана как 0: %s", m.output.name, m.cash_problems)
+            lines.append("  Касса не заполнена, посчитано как 0:")
+            lines += [f"    – {x}" for x in m.cash_problems]
     return lines
 
 
