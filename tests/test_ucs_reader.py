@@ -60,11 +60,11 @@ def test_ignored_groups_configurable():
 def test_split_by_price():
     from snack_report.ucs_reader import split_by_price
 
-    prices = {4000.0: "Разовые посещения зал", 5000.0: "Разовое Бокс"}
-    assert split_by_price(3, 12000, prices) == {"Разовые посещения зал": 3}
+    prices = {4500.0: "Разовые посещения зал", 5000.0: "Разовое Бокс"}
+    assert split_by_price(3, 13500, prices) == {"Разовые посещения зал": 3}
     assert split_by_price(2, 10000, prices) == {"Разовое Бокс": 2}
-    assert split_by_price(3, 13000, prices) == {"Разовые посещения зал": 2, "Разовое Бокс": 1}
-    assert split_by_price(2, 7000, prices) is None  # не раскладывается на 4000/5000
+    assert split_by_price(3, 14000, prices) == {"Разовые посещения зал": 2, "Разовое Бокс": 1}
+    assert split_by_price(2, 7000, prices) is None  # не раскладывается на 4500/5000
 
 
 def test_single_visits_split_and_lost_card_kept(monkeypatch):
@@ -73,10 +73,10 @@ def test_single_visits_split_and_lost_card_kept(monkeypatch):
 
     rows = [
         ["", "", "Посещения", "", ""],
-        ["", "", "", "Разовые зал Бокс", 3.0, 4000.0, 13000.0],
+        ["", "", "", "Разовые зал Бокс", 3.0, 4500.0, 14000.0],
         ["", "", "", "утеря карточки", 1.0, 1000.0, 1000.0],
         ["", "", "", "Безлимит 1 месяц", 1.0, 20000.0, 20000.0],
-        ["", "", "", "Разовые зал Бокс", 2.0, 4000.0, 7000.0],
+        ["", "", "", "Разовые зал Бокс", 2.0, 4500.0, 7000.0],
     ]
 
     class Sheet:

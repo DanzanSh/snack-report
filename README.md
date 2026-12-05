@@ -119,10 +119,10 @@ The groups are `ignored_groups` in the `[report]` section of `settings.ini`; sin
 `ignored` (comma-separated, `*` matches any text).
 
 Exceptions inside «Посещения»:
-- «Разовые зал Бокс» is split by price: 4000 per visit goes to «Разовые посещения зал», 5000 to «Разовое Бокс»
+- «Разовые зал Бокс» is split by price: 4500 per visit goes to «Разовые посещения зал», 5000 to «Разовое Бокс»
   (a mixed row, e.g. 3 pcs for 13000, becomes 2 + 1). If the sum can't be split, the program says so and
   the row must be filled by hand. The rules are in the `[price_split]` section of `settings.ini`:
-  `Название в UCS = 4000: Строка; 5000: Строка`.
+  `Название в UCS = 4500: Строка; 5000: Строка`.
 - «утеря карточки» goes to «Продано» of the staff row «Утеря карт». Any UCS item with an alias in `[aliases]`
   is taken even from a skipped group.
 «Разовые посещения зал» is a report row and is still filled.
