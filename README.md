@@ -58,6 +58,9 @@ If a report for a day is already made and you get a new UCS export for that day,
   Everything else in them stays. If ОстУтро was corrected by hand in a later report, that correction is overwritten.
 - If the report is open in Excel, nothing is saved: close the file and launch again (the export stays in `report`).
 
+An empty UCS export (no sales yet, e.g. in the morning: only the title and the period, no table) is accepted:
+it makes a report with an empty Продано. Write-offs and the rest entered during the day stay when the evening export rebuilds it.
+
 ## Quarterly cleanup
 
 When a new quarter starts (January, April, July, October), the program offers to delete daily reports and UCS exports

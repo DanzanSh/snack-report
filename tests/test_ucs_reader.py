@@ -104,3 +104,13 @@ def test_single_visits_split_and_lost_card_kept(monkeypatch):
     assert rep.sales == {"Разовые посещения зал": 2, "Разовое Бокс": 1, "утеря карточки": 1}
     assert rep.ignored == ["Безлимит 1 месяц"]
     assert rep.unsplit == ["Разовые зал Бокс: 2 шт на 7000"]
+
+
+def test_empty_export():
+    """Пустая выгрузка (утром, продаж ещё нет): только шапка и период, без таблицы."""
+    rep = read_ucs(Path(__file__).parent / "fixtures" / "empty.xls")
+    assert rep.date == dt.date(2026, 11, 22)
+    assert rep.sales == {} and rep.ignored == [] and rep.unsplit == []
+    assert (rep.cash, rep.noncash) == (None, None)
+    assert rep.empty
+    assert not read_ucs(FIXTURE).empty

@@ -271,7 +271,8 @@ def _cleanup(folder: Path, ui: Ui) -> list[str]:
     return [f"Удалено старых файлов: {len(deleted)} ({months})", ""] + _bullets("Не удалены:", errors)
 
 
-def _describe(res: BuildResult, ucs_name: str) -> list[str]:
+def _describe(res: BuildResult, ucs_name: str, empty: bool = False) -> list[str]:
+    """empty — выгрузка пустая (утром): совет вписать кассу вручную не нужен, её заполнит вечерняя выгрузка."""
     fmt = lambda x: f"{x:g}"  # noqa: E731
     if res.rebuilt:
         lines = [f"{res.output.name}  ← {ucs_name}  (пересоздан, вписанное вручную сохранено)"]
@@ -291,7 +292,7 @@ def _describe(res: BuildResult, ucs_name: str) -> list[str]:
             lines.append("  Кассовый отчёт: впишите «Остаток наличных на начала дня» вручную.")
     if res.cash_in is not None or res.noncash is not None:
         lines.append(f"  Касса из UCS: наличные {fmt(res.cash_in or 0)}, безнал {fmt(res.noncash or 0)}")
-    else:
+    elif not empty:
         lines.append("  В выгрузке нет блока «Платежи»: впишите «Наличные» и «Безнал» вручную.")
     lines.append(f"  Продано: {', '.join(f'{n} {fmt(q)}' for n, q in res.filled) or 'нет продаж'}")
     if res.ignored:
@@ -365,7 +366,7 @@ def _run_folder(s: dict, folder: Path, ui: Ui) -> int:
             failed.add(d)
             warn = True
             continue
-        lines += _describe(res, job.ucs_path.name) + [""]
+        lines += _describe(res, job.ucs_path.name, job.ucs.empty) + [""]
         warn |= bool(res.added) or bool(res.unsplit) or bool(res.negative and not res.from_template)
 
     done = [d for d in jobs if d not in failed]
@@ -405,7 +406,7 @@ def _run_single(args, s: dict, folder: Path, ui: Ui) -> int:
     except PermissionError:
         ui.error(f"Отчёт за {job.ucs.date:%d.%m.%Y} не сохранён: {LOCKED}.")
         return 3
-    text = "Готово:\n" + "\n".join(_describe(res, job.ucs_path.name))
+    text = "Готово:\n" + "\n".join(_describe(res, job.ucs_path.name, job.ucs.empty))
     chain, chain_problems = _chain(s, folder)
     if chain:
         text += "\n\nОбновлены остатки на утро:\n" + "\n".join(f"  • {x}" for x in chain)

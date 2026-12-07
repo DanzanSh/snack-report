@@ -32,20 +32,27 @@ class UcsReport:
     unsplit: list[str] = field(default_factory=list)  # не удалось разнести по цене (описание строки)
     cash: float | None = None     # «Наличный расчет» из блока «Платежи»; None — блока нет
     noncash: float | None = None  # «Безналичный расчет» из блока «Платежи»
+    empty: bool = False  # пустая выгрузка: только шапка и период, без таблицы (продаж ещё нет)
 
 
 def _text(sheet, r: int, c: int) -> str:
     return str(sheet.cell_value(r, c)).strip()
 
 
-def _find_header(sheet) -> int:
+def _find_header(sheet) -> int | None:
     """Строка заголовка таблицы. Колонки заголовка в выгрузке не совпадают
-    с колонками данных (объединённые ячейки), поэтому берём только номер строки."""
+    с колонками данных (объединённые ячейки), поэтому берём только номер строки.
+    None — таблицы нет."""
     for r in range(sheet.nrows):
         row = [_text(sheet, r, c).lower() for c in range(sheet.ncols)]
         if "наименование услуги" in row and "кол-во" in row:
             return r
-    raise UcsFormatError("Не найдена строка заголовка с колонками «Наименование услуги» и «Кол-во»")
+    return None
+
+
+def _has_title(sheet) -> bool:
+    return any(_text(sheet, r, c).lower() == "сводка по доходу"
+               for r in range(sheet.nrows) for c in range(sheet.ncols))
 
 
 def _parse_sale_row(sheet, r: int) -> tuple[str, float, float] | None:
@@ -119,6 +126,11 @@ def read_ucs(path: str | Path, ignored_groups=DEFAULT_IGNORED_GROUPS, price_spli
     sheet = book.sheet_by_index(0)
 
     header_row = _find_header(sheet)
+    if header_row is None:
+        # Пустая выгрузка (за день ещё ничего не продано, например утром): только шапка и период, без таблицы.
+        if not _has_title(sheet):
+            raise UcsFormatError("Не найдена строка заголовка с колонками «Наименование услуги» и «Кол-во»")
+        return UcsReport(date=_find_date(sheet), empty=True)
     report = UcsReport(date=_find_date(sheet))
 
     skip_keys = {g.strip().lower() for g in ignored_groups}

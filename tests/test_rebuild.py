@@ -209,3 +209,41 @@ def test_manual_edit_reaches_next_days_without_new_export(folder):
     _, ws, row = _open(p3)
     assert ws.cell(row[WATER], MORNING).value == 46
     assert get_cash_sheet(openpyxl.load_workbook(p2))["C5"].value == 10000 - 1000
+
+
+def test_empty_morning_export_then_full_evening(folder, monkeypatch, capsys):
+    """Утром — пустая выгрузка, днём вписывают списания, вечером — полная выгрузка за тот же день:
+    списания остаются, добавляется только «Продано» (и касса из «Платежей»)."""
+    from snack_report.ucs_reader import read_ucs
+
+    folder, put = folder
+    empty = Path(__file__).parent / "fixtures" / "empty.xls"
+    day = read_ucs(empty).date
+    real_or_fake = main_mod.read_ucs
+    monkeypatch.setattr(main_mod, "read_ucs",
+                        lambda p, *a, **k: read_ucs(p, *a, **k) if Path(p).name == "morning.xls"
+                        else real_or_fake(p, *a, **k))
+
+    shutil.copy(empty, folder / "morning.xls")
+    assert run(["--console", "--out", str(folder)]) == 0
+    assert "Платежи" not in capsys.readouterr().out   # касса придёт с вечерней выгрузкой
+    p = report_path(folder, day)
+    assert p.exists() and not (folder / "morning.xls").exists()
+
+    wb, ws, row = _open(p)
+    w = row[WATER]
+    assert ws.cell(w, SOLD).value is None
+    ws.cell(w, MORNING).value = 20   # первый отчёт: ОстУтро вручную
+    ws.cell(w, WRITEOFF).value = 2
+    ws.cell(w, WRITEOFF + 1).value = "Просрочка"
+    wb.save(p)
+
+    put("evening.xls", day, {"Вода 0.5": 5}, cash=3000, noncash=7000)
+    assert run(["--console", "--out", str(folder)]) == 0
+
+    wb, ws, row = _open(p)
+    w = row[WATER]
+    assert ws.cell(w, SOLD).value == 5
+    assert [ws.cell(w, c).value for c in (MORNING, WRITEOFF, WRITEOFF + 1)] == [20, 2, "Просрочка"]
+    cash = get_cash_sheet(wb)
+    assert (cash["C17"].value, cash["C18"].value) == (3000, 7000)
